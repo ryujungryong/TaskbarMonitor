@@ -1,0 +1,18 @@
+<Application x:Class="TaskbarMonitor.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+    <Application.Resources>
+        <ResourceDictionary>
+            <SolidColorBrush x:Key="PanelBrush" Color="#E614171C" />
+            <SolidColorBrush x:Key="MutedText" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="FieldBorder" Color="#33FFFFFF" />
+
+            <!-- The right-click menu follows the Windows app theme; its styles and palette
+                 live in one dictionary so the self-check can load the shipping resource. -->
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Menu.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

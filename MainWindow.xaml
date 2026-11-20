@@ -1,0 +1,44 @@
+<Window x:Class="TaskbarMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TaskbarMonitor"
+        Icon="/Assets/TaskbarMonitor.ico"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="Grayscale"
+        MouseRightButtonUp="OnRightClick"
+        AutomationProperties.AutomationId="OverlayWindow">
+    <Window.ContextMenu>
+        <ContextMenu x:Name="OverlayContextMenu">
+            <MenuItem Header="설정" Click="OnOpenSettings" AutomationProperties.AutomationId="MenuSettings" />
+            <MenuItem x:Name="appearance" Header="글꼴 설정" AutomationProperties.AutomationId="MenuAppearance">
+                <MenuItem x:Name="bold" Header="굵은 글씨" IsCheckable="True" Click="OnBoldClick" AutomationProperties.AutomationId="MenuBold" />
+                <MenuItem x:Name="fontSize" Header="글자 크기" AutomationProperties.AutomationId="MenuFontSize" />
+                <MenuItem x:Name="fontFamily" Header="폰트 선택" AutomationProperties.AutomationId="MenuFontFamily" />
+                <Separator />
+                <MenuItem x:Name="restoreDefaults" Header="글꼴 기본값 복원" Click="OnRestoreDefaultsClick" AutomationProperties.AutomationId="MenuRestoreDefaults" />
+            </MenuItem>
+            <Separator />
+            <MenuItem Header="종료" Click="OnExit" AutomationProperties.AutomationId="MenuExit" />
+        </ContextMenu>
+    </Window.ContextMenu>
+    <!-- No panel chrome: the overlay draws text only, so the taskbar shows through.
+         Windows hit-tests a layered window by per-pixel alpha, so a fully
+         transparent (alpha 0) background would pass every click through to the
+         taskbar below and the right-click menu would never open outside the thin
+         glyph pixels. Alpha 1 keeps the strip visually identical while making the
+         whole overlay bounds hit-testable; clicks outside it still reach the taskbar. -->
+    <Border x:Name="Root"
+            Background="#01000000"
+            Padding="4,0">
+        <Grid x:Name="MetricsPanel" />
+    </Border>
+</Window>

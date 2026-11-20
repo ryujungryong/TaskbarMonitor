@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\TaskbarMonitor.ico</ApplicationIcon>
+    <AssemblyName>TaskbarMonitor</AssemblyName>
+    <RootNamespace>TaskbarMonitor</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- WFO0003: WPF reads PerMonitorV2 from app.manifest; the WinForms DPI hint does not apply. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <OutputPath>bin\current\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+  <!-- Windows Forms is referenced only for the native ColorDialog and the tray icon.
+       Drop its implicit usings so System.Windows.Forms.Application/Color never shadow WPF types. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+  <!-- Pack URI resource for Window.Icon on the main and settings windows.
+       ApplicationIcon (above) embeds the same file as the exe/shell icon. -->
+  <ItemGroup>
+    <Resource Include="Assets\TaskbarMonitor.ico" />
+  </ItemGroup>
+
+</Project>

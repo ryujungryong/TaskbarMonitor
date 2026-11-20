@@ -1,0 +1,239 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Right-click menu. These are only the light fallback values: SystemTheme replaces
+         every brush at startup and on a theme change, so the menu follows the Windows app
+         theme (light, dark, or high contrast) instead of WPF's stock Aero2 light template.
+         Consumers use DynamicResource so a replacement repaints live menus. -->
+    <SolidColorBrush x:Key="MenuSurface" Color="#F9F9F9" />
+    <SolidColorBrush x:Key="MenuBorder" Color="#D6D6D6" />
+    <SolidColorBrush x:Key="MenuForeground" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="MenuHighlight" Color="#EBEBEB" />
+    <SolidColorBrush x:Key="MenuHighlightForeground" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="MenuSeparator" Color="#E1E1E1" />
+
+    <Geometry x:Key="MenuCheckGlyph">F1 M 10,1.2 L 4.7,9.1 L 4.5,9.1 L 0,5.2 L 1.3,3.5 L 4.3,6.1 L 8.3,0 Z</Geometry>
+    <Geometry x:Key="MenuArrowGlyph">M 0,0 L 4,3.5 L 0,7 Z</Geometry>
+
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}">
+        <Setter Property="Background" Value="{DynamicResource MenuSeparator}" />
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Margin" Value="10,4" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Separator}">
+                    <Border Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A leaf row: check gutter, header, shortcut text. -->
+    <ControlTemplate x:Key="MenuLeafItemTemplate" TargetType="{x:Type MenuItem}">
+        <Border x:Name="Root"
+                Background="Transparent"
+                CornerRadius="4"
+                Padding="{TemplateBinding Padding}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="Icon"
+                                  ContentSource="Icon"
+                                  Width="16"
+                                  Height="16"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                <Path x:Name="Glyph"
+                      Grid.Column="0"
+                      Data="{StaticResource MenuCheckGlyph}"
+                      Fill="{DynamicResource MenuForeground}"
+                      Width="10"
+                      Height="9"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Visibility="Collapsed" />
+                <ContentPresenter Grid.Column="1"
+                                  ContentSource="Header"
+                                  RecognizesAccessKey="True"
+                                  VerticalAlignment="Center"
+                                  SnapsToDevicePixels="True" />
+                <TextBlock x:Name="Gesture"
+                           Grid.Column="2"
+                           Text="{TemplateBinding InputGestureText}"
+                           Opacity="0.7"
+                           Margin="18,0,2,0"
+                           VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Icon" Value="{x:Null}">
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <!-- Hover/keyboard highlight: one soft row fill, not the stock cyan bevel. -->
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                <Setter TargetName="Root" Property="TextElement.Foreground" Value="{DynamicResource MenuHighlightForeground}" />
+                <Setter TargetName="Glyph" Property="Fill" Value="{DynamicResource MenuHighlightForeground}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- A row that opens a submenu: the same row, plus a caret and the submenu popup. -->
+    <ControlTemplate x:Key="MenuHeaderItemTemplate" TargetType="{x:Type MenuItem}">
+        <Border x:Name="Root"
+                Background="Transparent"
+                CornerRadius="4"
+                Padding="{TemplateBinding Padding}"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ContentPresenter x:Name="Icon"
+                                  ContentSource="Icon"
+                                  Width="16"
+                                  Height="16"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                <Path x:Name="Glyph"
+                      Grid.Column="0"
+                      Data="{StaticResource MenuCheckGlyph}"
+                      Fill="{DynamicResource MenuForeground}"
+                      Width="10"
+                      Height="9"
+                      Stretch="Uniform"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Visibility="Collapsed" />
+                <ContentPresenter Grid.Column="1"
+                                  ContentSource="Header"
+                                  RecognizesAccessKey="True"
+                                  VerticalAlignment="Center"
+                                  SnapsToDevicePixels="True" />
+                <Path x:Name="Caret"
+                      Grid.Column="2"
+                      Data="{StaticResource MenuArrowGlyph}"
+                      Fill="{DynamicResource MenuForeground}"
+                      Width="4"
+                      Height="7"
+                      Margin="18,0,2,0"
+                      VerticalAlignment="Center" />
+                <Popup x:Name="PART_Popup"
+                       AllowsTransparency="True"
+                       Focusable="False"
+                       IsOpen="{TemplateBinding IsSubmenuOpen}"
+                       Placement="Right"
+                       HorizontalOffset="-4"
+                       VerticalOffset="-6"
+                       PopupAnimation="{DynamicResource {x:Static SystemParameters.MenuPopupAnimationKey}}">
+                    <!-- The margin is slack for the shadow: a popup is sized to its
+                         content's render size, which excludes the effect. -->
+                    <Border Margin="0,0,8,8">
+                        <Border Background="{DynamicResource MenuSurface}"
+                                BorderBrush="{DynamicResource MenuBorder}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="2"
+                                SnapsToDevicePixels="True">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.30" />
+                            </Border.Effect>
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
+                                            KeyboardNavigation.TabNavigation="Cycle" />
+                        </Border>
+                    </Border>
+                </Popup>
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Icon" Value="{x:Null}">
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Root" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                <Setter TargetName="Root" Property="TextElement.Foreground" Value="{DynamicResource MenuHighlightForeground}" />
+                <Setter TargetName="Glyph" Property="Fill" Value="{DynamicResource MenuHighlightForeground}" />
+                <Setter TargetName="Caret" Property="Fill" Value="{DynamicResource MenuHighlightForeground}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="{x:Type MenuItem}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MenuForeground}" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template" Value="{StaticResource MenuLeafItemTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="Role" Value="SubmenuHeader">
+                <Setter Property="Template" Value="{StaticResource MenuHeaderItemTemplate}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="{x:Type ContextMenu}">
+        <Setter Property="Background" Value="{DynamicResource MenuSurface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MenuBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource MenuForeground}" />
+        <Setter Property="Padding" Value="2" />
+        <Setter Property="MinWidth" Value="160" />
+        <Setter Property="FontFamily" Value="{DynamicResource {x:Static SystemFonts.MenuFontFamilyKey}}" />
+        <Setter Property="FontSize" Value="{DynamicResource {x:Static SystemFonts.MenuFontSizeKey}}" />
+        <Setter Property="FontStyle" Value="{DynamicResource {x:Static SystemFonts.MenuFontStyleKey}}" />
+        <Setter Property="FontWeight" Value="{DynamicResource {x:Static SystemFonts.MenuFontWeightKey}}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Grid.IsSharedSizeScope" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ContextMenu}">
+                    <!-- The margin is slack for the shadow: a popup is sized to its content's
+                         render size, which excludes the effect, so the shadow needs room. -->
+                    <Border Margin="0,0,10,10">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.30" />
+                            </Border.Effect>
+                            <ScrollViewer CanContentScroll="False"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"
+                                                SnapsToDevicePixels="True" />
+                            </ScrollViewer>
+                        </Border>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
