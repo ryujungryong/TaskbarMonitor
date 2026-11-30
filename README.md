@@ -64,4 +64,4 @@ Settings are stored as JSON next to the executable.
 ## Notes
 
 - UI labels are in Korean.
-- No licence file yet - treat this as all rights reserved until one is added.
+- Licensed under the MIT License - see [LICENSE](LICENSE).
