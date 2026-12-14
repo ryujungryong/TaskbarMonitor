@@ -59,6 +59,19 @@ internal sealed class TrayIcon : IDisposable
         return new System.Drawing.Icon(stream);
     }
 
+    /// <summary>
+    /// Surfaces a settings or monitoring failure. The overlay window is hidden by design, so
+    /// its tooltip never shows; the tray balloon is the only channel the user can see.
+    /// </summary>
+    public void ShowError(string message)
+    {
+        // A late failure can arrive while the icon is already torn down at shutdown.
+        if (_icon.Visible)
+        {
+            _icon.ShowBalloonTip(5000, "TaskbarMonitor", message, Forms.ToolTipIcon.Warning);
+        }
+    }
+
     public void Dispose()
     {
         _icon.Visible = false;

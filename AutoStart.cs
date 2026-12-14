@@ -297,6 +297,9 @@ public static class AutoStart
     private static string SchtasksPath =>
         Path.Combine(Environment.SystemDirectory, "schtasks.exe");
 
+    /// <summary>Upper bound for one schtasks call; it runs on the UI thread while the window waits.</summary>
+    private static readonly TimeSpan SchtasksTimeout = TimeSpan.FromSeconds(15);
+
     /// <summary>Exit code of a schtasks call; combined output is returned for reporting.</summary>
     private static int Run(string fileName, string arguments, out string output)
     {
@@ -321,7 +324,21 @@ public static class AutoStart
             // file locked for the rest of the session.
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            process.WaitForExit();
+
+            // Without the timeout a wedged call freezes the settings window for good.
+            if (!process.WaitForExit(SchtasksTimeout))
+            {
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch (Exception killError) when (killError is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                }
+
+                output = $"schtasks.exe가 {SchtasksTimeout.TotalSeconds:0}초 안에 응답하지 않아 중단했습니다.";
+                return -1;
+            }
 
             var text = new StringBuilder(stdout.GetAwaiter().GetResult());
             text.Append(stderr.GetAwaiter().GetResult());

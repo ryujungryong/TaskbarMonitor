@@ -22,6 +22,9 @@ public sealed class MonitorService : IDisposable
     private const string NoAdminHint =
         "관리자 권한 또는 센서 드라이버가 필요할 수 있습니다. 관리자로 실행해 보세요.";
 
+    /// <summary>How long <see cref="Dispose"/> gives an in-flight sample before leaving the hardware open.</summary>
+    private static readonly TimeSpan DisposeWait = TimeSpan.FromMilliseconds(250);
+
     private static readonly TimeSpan[] RetryBackoff =
     [
         TimeSpan.FromSeconds(5),
@@ -63,7 +66,7 @@ public sealed class MonitorService : IDisposable
     private readonly Dictionary<IHardware, string> _updateErrors = new();
     private readonly Dictionary<ISensor, IHardware> _sensorOwner = new();
 
-    private bool _disposed;
+    private volatile bool _disposed;
     private Computer? _computer;
     private (bool CpuTemp, bool Gpu)? _attemptedKey;
     private int _hardwareFailures;
@@ -359,18 +362,34 @@ public sealed class MonitorService : IDisposable
         _sensorOwner.Clear();
     }
 
-    /// <summary>Waits for any in-flight sample, then releases the sensor hardware.</summary>
+    /// <summary>
+    /// Releases the sensor hardware without ever blocking the caller.
+    ///
+    /// Dispose runs on the UI thread when the window closes. A sensor read that is
+    /// wedged under load (LibreHardwareMonitor talks to the CPU/GPU drivers) used to
+    /// hold <see cref="_gate"/> for as long as it took, so the window sat in
+    /// "Not Responding" and Windows had to kill it at shutdown (Winsrv 10002).
+    /// Giving up on the close instead only leaks a driver handle until the process exits.
+    /// </summary>
     public void Dispose()
     {
-        lock (_gate)
-        {
-            if (_disposed)
-            {
-                return;
-            }
+        // Set before waiting: a sample that has not entered yet must return empty, not
+        // keep the hardware busy while the process is going away.
+        _disposed = true;
 
-            _disposed = true;
+        if (!Monitor.TryEnter(_gate, DisposeWait))
+        {
+            Diagnostics.Log("dispose: a sensor sample is still running, hardware close skipped");
+            return;
+        }
+
+        try
+        {
             CloseComputer();
+        }
+        finally
+        {
+            Monitor.Exit(_gate);
         }
     }
 }
