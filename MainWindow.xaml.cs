@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -7,12 +8,16 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace TaskbarMonitor;
 
 public partial class MainWindow : Window
 {
     private static readonly Color MutedColor = Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF);
+
+    /// <summary>A tick slower than this is a freeze in progress; it is written to the log.</summary>
+    private const double SlowTickMs = 2000;
 
     private readonly MonitorService _monitor = new();
     private readonly CancellationTokenSource _cts = new();
@@ -69,10 +74,17 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>
+    /// Sink for problems the overlay cannot show itself. The window that owns the tooltip is
+    /// hidden and has no content, so <see cref="RefreshTooltip"/> alone would be invisible.
+    /// </summary>
+    public Action<string>? ErrorNotifier { get; set; }
+
     public void ReportSettingsError(string message)
     {
         _settingsError = message;
         RefreshTooltip();
+        ErrorNotifier?.Invoke(message);
     }
 
     /// <summary>
@@ -392,21 +404,58 @@ public partial class MainWindow : Window
         {
             while (await timer.WaitForNextTickAsync(_cts.Token).ConfigureAwait(false))
             {
-                var snapshot = _monitor.Sample(_settings);
+                // One bad tick must not end monitoring for the rest of the session. A
+                // sample that throws is retried on the next tick; the previous failure
+                // is what the tooltip and the log report.
+                var started = Stopwatch.GetTimestamp();
+                Snapshot snapshot;
+                try
+                {
+                    snapshot = _monitor.Sample(_settings);
+                }
+                catch (Exception ex)
+                {
+                    Diagnostics.Log($"sample threw: {ex.GetType().Name}: {ex.Message}");
+                    await TryReportOnUiAsync($"모니터링 샘플 실패: {ex.Message}");
+                    continue;
+                }
+
                 if (_cts.IsCancellationRequested)
                 {
                     break;
                 }
 
-                Dispatcher.Invoke(() =>
-                {
-                    ApplySnapshot(snapshot);
-                    // Left-dragging owns placement until the mouse is released.
-                    if (!_dragging)
+                // Async dispatch: the sampling thread never waits on the UI thread, so a
+                // busy UI (heavy load, DWM stall) slows the display instead of wedging
+                // the loop, and shutdown cannot deadlock behind an Invoke.
+                await Dispatcher.InvokeAsync(
+                    () =>
                     {
-                        RecomputePlacement(allowShow: true);
-                    }
-                });
+                        try
+                        {
+                            var uiStart = Stopwatch.GetTimestamp();
+                            ApplySnapshot(snapshot);
+                            // Left-dragging owns placement until the mouse is released.
+                            if (!_dragging)
+                            {
+                                RecomputePlacement(allowShow: true);
+                            }
+
+                            var tickMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                            var uiMs = Stopwatch.GetElapsedTime(uiStart).TotalMilliseconds;
+                            if (tickMs > SlowTickMs || uiMs > SlowTickMs)
+                            {
+                                Diagnostics.Log($"slow tick: total={tickMs:F0}ms ui={uiMs:F0}ms");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // A failed resize/blit must not stop the next tick.
+                            Diagnostics.Log($"ui update threw: {ex.GetType().Name}: {ex.Message}");
+                        }
+                    },
+                    DispatcherPriority.Normal,
+                    _cts.Token);
             }
         }
         catch (OperationCanceledException)
@@ -418,17 +467,26 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            TryReportOnUi($"모니터링이 중단되었습니다: {ex.Message}");
+            Diagnostics.Log($"poll loop stopped: {ex.GetType().Name}: {ex.Message}");
+            await TryReportOnUiAsync($"모니터링이 중단되었습니다: {ex.Message}");
         }
     }
 
-    private void TryReportOnUi(string message)
+    /// <summary>Reports on the UI thread without blocking the sampling thread behind it.</summary>
+    private async Task TryReportOnUiAsync(string message)
     {
         try
         {
             if (!_cts.IsCancellationRequested)
             {
-                Dispatcher.Invoke(() => SetStatusTooltip(message));
+                await Dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        SetStatusTooltip(message);
+                        ErrorNotifier?.Invoke(message);
+                    },
+                    DispatcherPriority.Normal,
+                    _cts.Token);
             }
         }
         catch (Exception ex) when (ex is TaskCanceledException or InvalidOperationException)
@@ -553,12 +611,6 @@ public partial class MainWindow : Window
         }
     }
 
-    public System.Drawing.Font Font => AppSettings.CreateFont(
-        _settings.FontFamily,
-        _settings.FontSize,
-        (_settings.Bold ? System.Drawing.FontStyle.Bold : System.Drawing.FontStyle.Regular) |
-        (_settings.Italic ? System.Drawing.FontStyle.Italic : System.Drawing.FontStyle.Regular));
-
     public void SaveAppearance(string? name, object? value)
     {
         try
@@ -623,7 +675,17 @@ public partial class MainWindow : Window
     {
         if (File.Exists(_settingsPath))
         {
-            _settings = AppSettings.Load(_settingsPath, out _);
+            // A failed read returns defaults; adopting them would silently reset the strip and
+            // the next save would overwrite the user's file with those defaults.
+            var loaded = AppSettings.Load(_settingsPath, out var loadError);
+            if (loadError is null)
+            {
+                _settings = loaded;
+            }
+            else
+            {
+                ReportSettingsError(loadError);
+            }
         }
 
         var families = AppSettings.GetFilteredFontFamilies();
@@ -673,12 +735,22 @@ public partial class MainWindow : Window
         var left = Math.Clamp(
             _dragStartLeftDip + (screenX - _dragStartCursorPx) / _dragDpiScale,
             _taskbarRect.Left, maxLeft);
-        _surface.Place(
-            (int)Math.Round(left * _dragDpiScale),
-            (int)Math.Round(_appliedBounds.Top * _dragDpiScale),
-            (int)Math.Round(_appliedBounds.Width * _dragDpiScale),
-            (int)Math.Round(_appliedBounds.Height * _dragDpiScale));
-        _appliedBounds = new Rect(left, _appliedBounds.Top, _appliedBounds.Width, _appliedBounds.Height);
+
+        // This runs inside a native message handler: an escaping exception would take the
+        // process down, and a refused move is not worth more than a dropped frame.
+        try
+        {
+            _surface.Place(
+                (int)Math.Round(left * _dragDpiScale),
+                (int)Math.Round(_appliedBounds.Top * _dragDpiScale),
+                (int)Math.Round(_appliedBounds.Width * _dragDpiScale),
+                (int)Math.Round(_appliedBounds.Height * _dragDpiScale));
+            _appliedBounds = new Rect(left, _appliedBounds.Top, _appliedBounds.Width, _appliedBounds.Height);
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            Diagnostics.Log($"drag move failed: {ex.Message}");
+        }
     }
 
     private void OnDragEnd() => EndDrag();

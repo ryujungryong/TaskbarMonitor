@@ -36,6 +36,9 @@ public partial class App : Application
         // hidden by the shell with no other way back to the app.
         _tray = new TrayIcon(window.ShowOverlay, window.OpenSettings, Shutdown);
 
+        // The overlay is hidden, so its tooltip cannot carry a message; the tray does.
+        window.ErrorNotifier = _tray.ShowError;
+
         if (error is not null)
         {
             window.ReportSettingsError(error);
