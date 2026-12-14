@@ -22,11 +22,15 @@ tray area untouched.
   buries the strip behind it. The overlay is restored on the reorder event instead of waiting
   for the next one-second poll.
 - Optional start with Windows.
+- **Resilient sampling**: a throwing sensor sample is logged and retried on the next tick
+  instead of ending monitoring, and a busy UI cannot wedge the sampling loop.
+- Settings and monitoring failures surface as a tray balloon, since the overlay is hidden
+  and its tooltip cannot be seen.
 
 ## Requirements
 
 - Windows 10/11, x64.
-- .NET 9 SDK to build (`net9.0-windows`, WPF, with Windows Forms for the tray icon).
+- .NET 10 SDK to build (`net10.0-windows`, WPF, with Windows Forms for the tray icon).
 - Temperature and GPU readings come from LibreHardwareMonitor; some sensors need the app to
   run as administrator.
 
@@ -39,15 +43,17 @@ Run.cmd
 
 `Run.cmd` runs `bin\current\TaskbarMonitor.exe` when a build is already there and otherwise
 falls back to `dotnet run`. It never rebuilds, so a running instance is not disturbed.
-Settings are stored as JSON next to the executable.
+Settings are stored as JSON at `%LOCALAPPDATA%\TaskbarMonitor\settings.json`.
 
-## Verification tools
+## Diagnostics
 
-- `tools/ui-smoke.ps1` - bounded UI Automation smoke test. Launches with a scratch settings
-  file, checks the overlay sits inside the real taskbar band and clear of the tray, verifies a
-  duplicate launch is rejected, then closes only the processes it started.
-- `tools/zorder-recovery.ps1` - regression check for the taskbar-click flicker. Reproduces the
-  z-order change Explorer makes and asserts the overlay is back on top promptly.
+Failures the hidden overlay cannot show are appended to
+`%LOCALAPPDATA%\TaskbarMonitor\monitor.log` (cleared once it passes 1 MB):
+
+- a sensor sample that threw, a UI update that failed, or a poll loop that stopped;
+- a tick slower than 2 seconds, with total and UI time;
+- a drag move the shell refused, or a shutdown that skipped hardware close because a
+  sensor sample was still running.
 
 ## Layout
 
@@ -59,6 +65,7 @@ Settings are stored as JSON next to the executable.
 | `Settings.cs`, `SettingsWindow.xaml(.cs)` | Settings model, thresholds, colours and UI |
 | `GdiText.cs` | Text rendering into the taskbar surface |
 | `SingleInstance.cs`, `AutoStart.cs`, `TrayIcon.cs`, `SystemTheme.cs` | Supporting behaviour |
+| `Diagnostics.cs` | Failure and slow-tick log at `%LOCALAPPDATA%\TaskbarMonitor\monitor.log` |
 | `Assets/`, `Themes/` | Icon and menu styles |
 
 ## Notes
